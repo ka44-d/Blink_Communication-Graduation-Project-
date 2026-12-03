@@ -1,4 +1,4 @@
-"""Per-user calibration: eye-open reference, natural-blink closed level, long-blink duration."""
+"""Per-user calibration: eye-open reference, blink/wink closed levels, long-blink duration."""
 from __future__ import annotations
 
 import json
@@ -15,7 +15,8 @@ from .config import CalibrationConfig, GestureConfig
 from .signals import Signals
 
 log = logging.getLogger("blink.calibration")
-PROFILE_VERSION = 1
+PROFILE_VERSION = 3
+PHASE_GRACE_S = 1.0      # seconds at the start of a wink/long phase before samples are recorded
 
 
 class CalibrationError(Exception):
@@ -77,6 +78,9 @@ class Calibrator:
         self.cfg, self.gcfg = cfg, gesture_cfg
         self._open: list[Signals] = []
         self._blink: list[Signals] = []
+        self._right: list[Signals] = []
+        self._left: list[Signals] = []
+        self._long: list[Signals] = []
 
     def feed_open(self, s: Signals) -> None:
         if s.valid and s.stable:
@@ -85,6 +89,18 @@ class Calibrator:
     def feed_blink(self, s: Signals) -> None:
         if s.valid and s.stable:
             self._blink.append(s)
+
+    def feed_right(self, s: Signals) -> None:
+        if s.valid and s.stable:
+            self._right.append(s)
+
+    def feed_left(self, s: Signals) -> None:
+        if s.valid and s.stable:
+            self._left.append(s)
+
+    def feed_long(self, s: Signals) -> None:
+        if s.valid and s.stable:
+            self._long.append(s)
 
     def build(self) -> CalibrationProfile:
         c = self.cfg
@@ -98,36 +114,67 @@ class Calibrator:
         bso_l = float(np.median(bs_l)) if bs_l else None
         bso_r = float(np.median(bs_r)) if bs_r else None
 
-        blinks = self._segment_blinks(o_l, o_r)
+        # --- natural blinks (either eye dropping counts) ---
+        blinks = self._segments(self._blink, o_l, o_r,
+                                lambda rl, rr: min(rl, rr) < c.blink_ratio, max_dur=1.2)
         if len(blinks) < c.min_blinks:
             raise CalibrationError(f"Only {len(blinks)} natural blinks detected (need {c.min_blinks}). "
                                    "Blink normally during the blink phase and try again.")
         min_l = float(np.percentile([b["min_l"] for b in blinks], 25))
         min_r = float(np.percentile([b["min_r"] for b in blinks], 25))
-        for name, o, m in (("left", o_l, min_l), ("right", o_r, min_r)):
+
+        # --- winks: one eye closed, the other clearly open ---
+        wr = self._segments(self._right, o_l, o_r,
+                            lambda rl, rr: rr < c.blink_ratio and rl >= c.wink_other_open_ratio, max_dur=1.5)
+        wl = self._segments(self._left, o_l, o_r,
+                            lambda rl, rr: rl < c.blink_ratio and rr >= c.wink_other_open_ratio, max_dur=1.5)
+        for name, w, other in (("RIGHT", wr, "left"), ("LEFT", wl, "right")):
+            if len(w) < c.min_winks:
+                raise CalibrationError(f"Only {len(w)} clean {name} winks detected (need {c.min_winks}). "
+                                       f"Close ONLY your {name.lower()} eye and keep the {other} eye open.")
+
+        # Closed level: use the weaker of blink / wink closure so a real wink reaches closure ~1.
+        closed_r = max(min_r, float(np.median([w["min_r"] for w in wr])))
+        closed_l = max(min_l, float(np.median([w["min_l"] for w in wl])))
+        for name, o, m in (("left", o_l, closed_l), ("right", o_r, closed_r)):
             if (o - m) / o < c.min_relative_gap:
-                raise CalibrationError(f"{name.capitalize()} eye barely changes when blinking "
-                                       f"(open {o:.2f}, closed {m:.2f}). Check lighting/glasses and retry.")
-        mx_l = [b["max_bl"] for b in blinks if b["max_bl"] is not None]
-        mx_r = [b["max_br"] for b in blinks if b["max_br"] is not None]
+                raise CalibrationError(f"{name.capitalize()} eye barely changes when closing "
+                                       f"(open {o:.2f}, closed {m:.2f}). Close it fully, check lighting/glasses and retry.")
+
+        # --- long blink: both eyes closed for a while ---
+        longs = self._segments(self._long, o_l, o_r,
+                               lambda rl, rr: max(rl, rr) < c.blink_ratio, min_dur=0.35, max_dur=4.0)
+        if len(longs) < c.min_long_blinks:
+            raise CalibrationError(f"Only {len(longs)} long blinks detected (need {c.min_long_blinks}). "
+                                   "Close BOTH eyes firmly for about one second, then open.")
         median_s = float(np.median([b["dur"] for b in blinks]))
-        long_s = min(max(self.gcfg.long_blink_s, c.blink_duration_multiplier * median_s),
-                     self.gcfg.long_blink_max_s)
+        median_long = float(np.median([b["dur"] for b in longs]))
+        long_s = max(c.long_blink_fraction * median_long, 1.5 * median_s)
+        long_s = min(max(long_s, self.gcfg.long_blink_min_s), self.gcfg.long_blink_max_s)
+
+        # --- blendshape closed level: from blinks + that eye's own winks ---
+        mx_l = [b["max_bl"] for b in blinks + wl if b["max_bl"] is not None]
+        mx_r = [b["max_br"] for b in blinks + wr if b["max_br"] is not None]
         prof = CalibrationProfile(
-            EyeRef(o_l, min_l, bso_l, float(np.median(mx_l)) if mx_l else None),
-            EyeRef(o_r, min_r, bso_r, float(np.median(mx_r)) if mx_r else None),
+            EyeRef(o_l, closed_l, bso_l, float(np.median(mx_l)) if mx_l else None),
+            EyeRef(o_r, closed_r, bso_r, float(np.median(mx_r)) if mx_r else None),
             median_s, long_s)
-        log.info("Calibration: L open=%.3f closed=%.3f | R open=%.3f closed=%.3f | %d blinks, "
-                 "median %.2fs -> long blink %.2fs", o_l, min_l, o_r, min_r, len(blinks), median_s, long_s)
+        log.info("Calibration: L open=%.3f closed=%.3f | R open=%.3f closed=%.3f | blinks=%d winks R/L=%d/%d "
+                 "long=%d (median %.2fs) -> long blink %.2fs", o_l, closed_l, o_r, closed_r,
+                 len(blinks), len(wr), len(wl), len(longs), median_long, long_s)
         return prof
 
-    def _segment_blinks(self, o_l: float, o_r: float) -> list[dict]:
-        out, cur = [], []
+    @staticmethod
+    def _segments(samples: list[Signals], o_l: float, o_r: float, pred,
+                  min_dur: float = 0.0, max_dur: float = 1.2) -> list[dict]:
+        """Group consecutive samples satisfying pred(left_ratio, right_ratio) into closure segments."""
+        out: list[dict] = []
+        cur: list[Signals] = []
 
-        def close_segment():
+        def close_segment() -> None:
             if len(cur) >= 2:
                 dur = cur[-1].ts - cur[0].ts + 1 / 30
-                if dur <= 1.2:
+                if min_dur <= dur <= max_dur:
                     bl = [s.left_bs for s in cur if s.left_bs is not None]
                     br = [s.right_bs for s in cur if s.right_bs is not None]
                     out.append({"dur": dur, "min_l": min(s.left_ear for s in cur),
@@ -136,12 +183,11 @@ class Calibrator:
             cur.clear()
 
         prev_ts = None
-        for s in self._blink:
+        for s in samples:
             if prev_ts is not None and s.ts - prev_ts > 0.2:
                 close_segment()
             prev_ts = s.ts
-            ratio = min(s.left_ear / o_l, s.right_ear / o_r)
-            if ratio < self.cfg.blink_ratio:
+            if pred(s.left_ear / o_l, s.right_ear / o_r):
                 cur.append(s)
             else:
                 close_segment()
@@ -153,6 +199,9 @@ class Phase(Enum):
     READY = "ready"
     OPEN = "open"
     BLINK = "blink"
+    RIGHT_WINK = "right_wink"
+    LEFT_WINK = "left_wink"
+    LONG = "long"
     DONE = "done"
 
 
@@ -170,7 +219,11 @@ class CalibrationSession:
     TEXT = {Phase.READY: "Get ready: sit comfortably, face the camera",
             Phase.OPEN: "Look at the camera with eyes naturally open",
             Phase.BLINK: "Blink naturally (normal blinks, about once every 2-3 seconds)",
+            Phase.RIGHT_WINK: "Wink your RIGHT eye (keep left open), like you will use it. Repeat",
+            Phase.LEFT_WINK: "Wink your LEFT eye (keep right open), like you will use it. Repeat",
+            Phase.LONG: "Close BOTH eyes firmly for 1 second, open, wait, repeat",
             Phase.DONE: "Calibration complete"}
+    ORDER = [Phase.READY, Phase.OPEN, Phase.BLINK, Phase.RIGHT_WINK, Phase.LEFT_WINK, Phase.LONG, Phase.DONE]
 
     def __init__(self, cfg: CalibrationConfig, gesture_cfg: GestureConfig) -> None:
         self.cfg = cfg
@@ -181,15 +234,24 @@ class CalibrationSession:
     def update(self, s: Signals) -> SessionStatus:
         if self._t0 is None:
             self._t0 = s.ts
-        length = {Phase.READY: self.cfg.ready_s, Phase.OPEN: self.cfg.open_s,
-                  Phase.BLINK: self.cfg.blink_s}.get(self.phase, 1.0)
+        c = self.cfg
+        length = {Phase.READY: c.ready_s, Phase.OPEN: c.open_s, Phase.BLINK: c.blink_s,
+                  Phase.RIGHT_WINK: c.wink_s, Phase.LEFT_WINK: c.wink_s,
+                  Phase.LONG: c.long_s}.get(self.phase, 1.0)
+        in_grace = (s.ts - self._t0) < PHASE_GRACE_S
         if self.phase == Phase.OPEN:
             self.calibrator.feed_open(s)
         elif self.phase == Phase.BLINK:
             self.calibrator.feed_blink(s)
+        elif self.phase == Phase.RIGHT_WINK and not in_grace:
+            self.calibrator.feed_right(s)
+        elif self.phase == Phase.LEFT_WINK and not in_grace:
+            self.calibrator.feed_left(s)
+        elif self.phase == Phase.LONG and not in_grace:
+            self.calibrator.feed_long(s)
         progress = min((s.ts - self._t0) / length, 1.0)
         if progress >= 1.0 and self.phase != Phase.DONE:
-            self.phase = {Phase.READY: Phase.OPEN, Phase.OPEN: Phase.BLINK, Phase.BLINK: Phase.DONE}[self.phase]
+            self.phase = self.ORDER[self.ORDER.index(self.phase) + 1]
             self._t0 = s.ts
             progress = 0.0
         return SessionStatus(self.phase, self.TEXT[self.phase], progress, self.phase == Phase.DONE)

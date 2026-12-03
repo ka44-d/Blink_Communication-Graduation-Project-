@@ -15,7 +15,7 @@ DEFAULT_MODEL_PATH = ROOT / "models" / "face_landmarker.task"
 
 @dataclass
 class CameraConfig:
-    index: int = 0
+    index: int = 1
     width: int = 640
     height: int = 480
     fps: int = 30
@@ -53,11 +53,11 @@ class FusionConfig:
 class GestureConfig:
     close_on: float = 0.60             # normalized closure (0 open .. 1 closed) to count as closed
     close_off: float = 0.35            # hysteresis: must fall below this to count as open
-    wink_min_s: float = 0.22           # one eye closed this long -> wink
-    long_blink_s: float = 0.90         # both eyes closed this long -> CONFIRM
-    long_blink_min_s: float = 0.70
-    long_blink_max_s: float = 1.50
-    progress_start_s: float = 0.30     # long-blink progress feedback begins here
+    wink_min_s: float = 0.08            # one eye closed this long -> wink
+    long_blink_s: float = 0.60         # both eyes closed this long -> CONFIRM
+    long_blink_min_s: float = 0.45
+    long_blink_max_s: float = 1.00
+    progress_start_s: float = 0.20    # long-blink progress feedback begins here
     merge_grace_s: float = 0.12        # tolerated single-eye reopen inside a bilateral closure
     release_s: float = 0.06            # eyes must stay open this long to end a gesture/gap
     cooldown_s: float = 0.50           # after a gesture ends
@@ -78,6 +78,12 @@ class CalibrationConfig:
     blink_ratio: float = 0.78          # EAR/open below this = blink in progress
     min_relative_gap: float = 0.25     # (open-closed)/open must exceed this
     blink_duration_multiplier: float = 3.0
+    wink_s: float = 8.0  # مدة مرحلة كل غمزة (يمين / شمال)
+    long_s: float = 8.0  # مدة مرحلة الرمشة الطويلة
+    min_winks: int = 3  # أقل عدد غمزات صالحة لكل عين
+    min_long_blinks: int = 2  # أقل عدد رمشات طويلة صالحة
+    wink_other_open_ratio: float = 0.65  # العين التانية لازم تفضل فوق النسبة دي عشان تتحسب غمزة
+    long_blink_fraction: float = 0.7
 
 
 @dataclass
@@ -85,6 +91,21 @@ class NetworkConfig:
     url: str = "ws://127.0.0.1:8000/ws"
     max_event_age_s: float = 1.0       # stale gestures are dropped, never fired late
     progress_interval_s: float = 0.08
+
+
+@dataclass
+class PreprocessConfig:
+    enabled: bool = True
+    gamma_enabled: bool = True
+    fixed_gamma: float = 0.0           # 0 = automatic; >0 = fixed value (<1 brighter, >1 darker)
+    gamma_target: float = 0.45         # desired mean brightness (0..1)
+    gamma_deadband: float = 0.08       # no correction if the mean is already near the target
+    gamma_min: float = 0.5
+    gamma_max: float = 2.0
+    gamma_smoothing: float = 0.1       # per-frame smoothing (higher = faster reaction)
+    clahe_enabled: bool = True
+    clahe_clip: float = 2.0            # keep low: high values amplify noise and jitter landmarks
+    clahe_tile: int = 8
 
 
 @dataclass
@@ -96,6 +117,7 @@ class CVConfig:
     gesture: GestureConfig = field(default_factory=GestureConfig)
     calibration: CalibrationConfig = field(default_factory=CalibrationConfig)
     network: NetworkConfig = field(default_factory=NetworkConfig)
+    preprocess: PreprocessConfig = field(default_factory=PreprocessConfig)
     swap_eyes: bool = False            # set True if left/right are reversed on your camera
     model_path: str = str(DEFAULT_MODEL_PATH)
     profile_path: str = str(DEFAULT_PROFILE_PATH)

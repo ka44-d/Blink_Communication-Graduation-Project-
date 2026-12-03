@@ -23,7 +23,7 @@ class WebcamCapture:
         self._cap: cv2.VideoCapture | None = None
 
     def open(self) -> None:
-        cap = cv2.VideoCapture(self.cfg.index)
+        cap = cv2.VideoCapture(self.cfg.index, cv2.CAP_MSMF)
         if not cap.isOpened():
             raise CameraError(f"Cannot open camera index {self.cfg.index}. Check it is connected, "
                               "not used by another app, and that camera permission is granted.")

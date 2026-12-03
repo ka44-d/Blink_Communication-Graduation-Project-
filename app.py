@@ -1,6 +1,6 @@
 """CV application loop: camera -> landmarks -> pipeline -> WebSocket. Also calibration + diagnose."""
 from __future__ import annotations
-
+from .preprocess import FramePreprocessor
 import csv
 import logging
 import time
@@ -53,12 +53,13 @@ def run_calibration(cfg: CVConfig, cam: WebcamCapture, lm: FaceLandmarkerWrapper
     """Interactive calibration. Returns the saved profile, or None if aborted/failed."""
     display = _Display(window)
     extractor = SignalExtractor(cfg)
+    pre = FramePreprocessor(cfg.preprocess)
     session = CalibrationSession(cfg.calibration, cfg.gesture)
     last_phase = None
     log.info("Calibration started. Follow the instructions on screen (press q to abort).")
     for frame, ts in cam.frames():
         h, w = frame.shape[:2]
-        sig = extractor.process(lm.detect(frame, ts), (w, h), ts)
+        sig = extractor.process(lm.detect(pre(frame), ts), (w, h), ts)
         st = session.update(sig)
         if st.phase != last_phase:
             log.info("[calibration] %s", st.instruction)
@@ -113,12 +114,15 @@ def run(cfg: CVConfig, opts: RunOptions) -> int:
                 log.info("Running. Right-eye wink=NEXT, left-eye wink=PREVIOUS, long blink=CONFIRM%s",
                          "" if opts.send else "  [DIAGNOSE: events are not sent]")
                 last, fps, t_fps, n, t_diag = "-", 0.0, time.monotonic(), 0, 0.0
+                last_conf = 0.0
+                pre = FramePreprocessor(cfg.preprocess)
                 for frame, ts in cam.frames():
                     h, w = frame.shape[:2]
-                    r = pipeline.process(lm.detect(frame, ts), (w, h), ts)
+                    r = pipeline.process(lm.detect(pre(frame), ts), (w, h), ts)
                     for e in r.emissions:
                         if isinstance(e, GestureEvent):
                             last = f"{e.event} ({e.gesture})"
+                            last_conf = e.confidence
                             if sender:
                                 sender.send_gesture(e)
                         elif isinstance(e, ProgressEvent) and sender:
@@ -141,7 +145,7 @@ def run(cfg: CVConfig, opts: RunOptions) -> int:
                         s = r.signals
                         log.info("%-20s %-12s L %.2f/%.2f R %.2f/%.2f yaw %+4.0f fps %.0f", r.state.value,
                                  s.reason, s.left_ear, r.left_closure, s.right_ear, r.right_closure, s.yaw, fps)
-                    if not display.show(show_run, frame, r, last, fps):
+                    if not display.show(show_run, frame, r, last, fps, last_conf):
                         break
             finally:
                 lm.close()

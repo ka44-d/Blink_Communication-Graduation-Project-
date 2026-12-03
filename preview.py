@@ -9,6 +9,18 @@ from .pipeline import FrameResult
 
 GREEN, YELLOW, RED, WHITE = (80, 220, 120), (60, 210, 255), (60, 60, 240), (240, 240, 240)
 WINDOW = "Blink CV (q = quit)"
+_raised = False
+def _bring_to_front() -> None:
+    """Windows opens OpenCV windows behind others; force the window to the front once."""
+    global _raised
+    if _raised:
+        return
+    try:
+        cv2.setWindowProperty(WINDOW, cv2.WND_PROP_TOPMOST, 1)
+        cv2.setWindowProperty(WINDOW, cv2.WND_PROP_TOPMOST, 0)
+        _raised = True
+    except cv2.error:
+        pass
 
 
 def _bar(img, x, y, w, value, label, color):
@@ -17,7 +29,7 @@ def _bar(img, x, y, w, value, label, color):
     cv2.putText(img, label, (x + w + 8, y + 12), cv2.FONT_HERSHEY_SIMPLEX, 0.45, WHITE, 1)
 
 
-def show_run(frame: np.ndarray, r: FrameResult, last_gesture: str, fps: float) -> bool:
+def show_run(frame: np.ndarray, r: FrameResult, last_gesture: str, fps: float, last_conf: float = 0.0) -> bool:
     img = cv2.flip(frame, 1)       # display only; processing uses the unflipped frame
     s = r.signals
     cv2.putText(img, f"state: {r.state.value}", (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, YELLOW, 2)
@@ -29,7 +41,10 @@ def show_run(frame: np.ndarray, r: FrameResult, last_gesture: str, fps: float) -
     cv2.putText(img, f"yaw {s.yaw:+.0f} pitch {s.pitch:+.0f} roll {s.roll:+.0f} speed {s.head_speed:.0f}",
                 (10, 118), cv2.FONT_HERSHEY_SIMPLEX, 0.45, WHITE, 1)
     cv2.putText(img, f"last: {last_gesture}", (10, img.shape[0] - 14), cv2.FONT_HERSHEY_SIMPLEX, 0.8, GREEN, 2)
+    col = GREEN if last_conf >= 0.7 else YELLOW if last_conf >= 0.4 else RED
+    _bar(img, 10, img.shape[0] - 48, 160, last_conf, f"confidence {last_conf * 100:.0f}%", col)
     cv2.imshow(WINDOW, img)
+    _bring_to_front()
     return (cv2.waitKey(1) & 0xFF) not in (ord("q"), 27)
 
 
@@ -43,4 +58,5 @@ def show_calibration(frame: np.ndarray, st: SessionStatus, sig_reason: str) -> b
     if sig_reason != "ok":
         cv2.putText(img, f"tracking: {sig_reason}", (10, h - 40), cv2.FONT_HERSHEY_SIMPLEX, 0.5, RED, 1)
     cv2.imshow(WINDOW, img)
+    _bring_to_front()
     return (cv2.waitKey(1) & 0xFF) not in (ord("q"), 27)
