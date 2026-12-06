@@ -1,4 +1,16 @@
-﻿.venv/
+# --- AI Services Security & Heavy Models ---
+.env
+.env.*
+*.env
+.env.txt
+!.env.example
 __pycache__/
-.idea/
+*.py[cod]
 *.pyc
+*.onnx
+*.onnx.json
+*.onnx.tmp
+*.wav
+.venv/
+venv/
+.idea/
