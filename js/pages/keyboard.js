@@ -1,4 +1,3 @@
-
 /* ========================================
    KEYBOARD LETTER DATA
 ======================================== */
@@ -119,6 +118,10 @@ function updateKeyboardOutput() {
 
   $("keyboardOutput").textContent = message;
   $("popupKeyboardOutput").textContent = message;
+
+  if (window.BlinkSuggestions) {
+    window.BlinkSuggestions.update(keyboardMessage, lang);
+  }
 }
 
 
@@ -238,8 +241,24 @@ $("keyboardSpeakBtn").addEventListener("click", () => {
 
 
 /* ========================================
-   INITIALIZE KEYBOARD
+   INITIALIZE KEYBOARD & SUGGESTIONS
 ======================================== */
 
 applyLanguage();
 updateKeyboardLanguage();
+
+if (window.BlinkSuggestions) {
+  window.BlinkSuggestions.init({
+    containers: ["#keyboardSuggestions"],
+    initialText: keyboardMessage,
+    lang: lang,
+    onSelect: (selectedWord) => {
+      keyboardMessage = window.BlinkSuggestions.buildTextAfterSuggestion(
+        keyboardMessage,
+        selectedWord,
+        lang
+      );
+      updateKeyboardOutput();
+    }
+  });
+}
