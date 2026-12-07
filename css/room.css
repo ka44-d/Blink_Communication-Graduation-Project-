@@ -56,10 +56,9 @@
 
 .room-controls {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
-  flex: 1 1 auto;
-  min-height: 0;
+  width: 100%;
 }
 
 .room-control-card {
@@ -211,4 +210,48 @@ body:has(#roomPage:not(.hidden)) .room-controls {
     font-size: 1rem;
   }
 
+}
+
+.room-control-card {
+  width: 100%;
+  min-width: 0;
+  min-height: 150px;
+  height: 150px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+/* ========================================
+   ROOM DEVICE ACTIVE STATES
+======================================== */
+
+.room-control-card {
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    box-shadow 0.25s ease,
+    transform 0.25s ease;
+}
+
+/* Light and Fan ON */
+.room-control-card.is-active {
+  border-color: #55d6be;
+  background: rgba(85, 214, 190, 0.12);
+  box-shadow: 0 0 14px rgba(85, 214, 190, 0.12);
+}
+
+/* Door OPEN */
+.room-control-card.is-open {
+  border-color: #55d6be;
+  background: rgba(85, 214, 190, 0.12);
+  box-shadow: 0 0 14px rgba(85, 214, 190, 0.12);
+}
+
+/* Press effect */
+.room-control-card:active {
+  transform: scale(0.97);
 }

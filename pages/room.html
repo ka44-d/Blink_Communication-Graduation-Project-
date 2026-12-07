@@ -97,6 +97,9 @@
           <span class="need-label" data-room-text="light">
             الإضاءة
           </span>
+          <span class="room-device-state" id="roomLightState">
+          متوقف
+        </span>
         </button>
 
         <!-- Fan -->
@@ -105,6 +108,24 @@
           <span class="need-icon room-fan-icon">🌀</span>
           <span class="need-label" data-room-text="fan">
             المروحة
+          </span>
+            <span class="room-device-state" id="roomFanState">
+            متوقف
+          </span>
+
+        </button>
+        <!-- Door -->
+        <button class="need-card room-control-card"
+                id="roomDoorBtn" type="button"
+                aria-pressed="false">
+          <span class="need-icon room-door-icon">🚪</span>
+          <span class="need-label" data-room-text="door">
+            الباب
+          </span>
+          <span class="room-device-state"
+                id="roomDoorState"
+                data-room-state="closed">
+            مغلق
           </span>
         </button>
 

@@ -25,6 +25,17 @@ const authBasePath = isInsidePagesFolder ? "../" : "";
 const loginForm = $("loginForm");
 
 if (loginForm) {
+
+  const loginMessage = $("loginMessage");
+
+  $("loginUsername").addEventListener("input", () => {
+    loginMessage.textContent = "";
+  });
+
+  $("loginPassword").addEventListener("input", () => {
+    loginMessage.textContent = "";
+  });
+
   loginForm.addEventListener("submit", event => {
     event.preventDefault();
 
@@ -37,8 +48,6 @@ if (loginForm) {
 
     const enteredPassword = $("loginPassword").value;
 
-    const loginMessage = $("loginMessage");
-
     // Get the password saved during password reset
     const savedAccount = JSON.parse(
       localStorage.getItem("blinkResetAccount") || "null"
@@ -49,7 +58,7 @@ if (loginForm) {
 
       if (enteredPassword !== savedAccount.password) {
         loginMessage.textContent =
-          "كلمة المرور غير صحيحة.";
+          authTranslations[lang].invalidCredentials;
 
         loginMessage.style.color = "#e66b70";
         return;
@@ -159,6 +168,7 @@ if (resetPasswordForm) {
   const resetEmail = $("resetEmail");
   const resetCode = $("resetCode");
   const newPassword = $("newPassword");
+  const confirmNewPassword = $("confirmNewPassword");
   const resetMessage = $("resetPasswordMessage");
 
   // Get the email entered on the Forgot Password page
@@ -185,16 +195,25 @@ if (resetPasswordForm) {
     const email = resetEmail.value.trim().toLowerCase();
     const code = resetCode.value.trim();
     const password = newPassword.value;
+    const confirmPassword = confirmNewPassword.value;
 
-   if (code !== demoResetCode) {
-  resetMessage.textContent =
-    lang === "ar"
-      ? "كود الاستعادة غير صحيح."
-      : "Invalid reset code.";
+    if (password !== confirmPassword) {
+      resetMessage.textContent =
+        authTranslations[lang].passwordMismatch;
 
-  resetMessage.style.color = "#e66b70";
-  return;
-}
+      resetMessage.style.color = "#e66b70";
+      return;
+    }
+
+    if (code !== demoResetCode) {
+      resetMessage.textContent =
+        lang === "ar"
+          ? "كود الاستعادة غير صحيح."
+          : "Invalid reset code.";
+
+      resetMessage.style.color = "#e66b70";
+      return;
+    }
 
     // Save the new password for frontend testing
     localStorage.setItem(
@@ -207,9 +226,9 @@ if (resetPasswordForm) {
 
     // Show success message
     resetMessage.textContent =
-  lang === "ar"
-    ? "تم تغيير كلمة المرور بنجاح."
-    : "Password reset successfully.";
+      lang === "ar"
+        ? "تم تغيير كلمة المرور بنجاح."
+        : "Password reset successfully.";
 
     resetMessage.style.color = "var(--accent-bright)";
   });
@@ -223,4 +242,38 @@ if (resetPasswordForm) {
         `${authBasePath}index.html`;
     });
   }
+}
+
+
+/* ========================================
+   SIGN UP FORM VALIDATION
+======================================== */
+
+const signupForm = $("signupForm");
+
+if (signupForm) {
+  signupForm.addEventListener("submit", event => {
+    event.preventDefault();
+
+    if (!signupForm.reportValidity()) {
+      return;
+    }
+
+    const password = $("signupPassword").value;
+    const confirmPassword = $("signupConfirmPassword").value;
+    const signupMessage = $("signupMessage");
+
+    if (password !== confirmPassword) {
+      signupMessage.textContent =
+        authTranslations[lang].passwordMismatch;
+
+      signupMessage.style.color = "#e66b70";
+      return;
+    }
+
+    signupMessage.textContent =
+      authTranslations[lang].passwordMatch;
+
+    signupMessage.style.color = "var(--accent-bright)";
+  });
 }

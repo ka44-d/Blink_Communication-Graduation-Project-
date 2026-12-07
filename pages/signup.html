@@ -82,6 +82,8 @@
             id="signupUsername"
             type="text"
             autocomplete="username"
+            minlength="3"
+            maxlength="30"
             required
             data-placeholder="chooseUsername"
             placeholder="اختار اسم مستخدم"
@@ -95,6 +97,8 @@
             id="signupEmail"
             type="email"
             autocomplete="email"
+            pattern="[a-zA-Z0-9._%+-]+@gmail\.com"
+            title="Please enter a valid Gmail address"
             required
             data-placeholder="emailPlaceholder"
             placeholder="اكتب بريدك الإلكتروني"
@@ -109,9 +113,27 @@
             type="password"
             autocomplete="new-password"
             minlength="8"
+            maxlength="30"
+            pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s])\S{8,30}"
             required
             data-placeholder="newPasswordPlaceholder"
             placeholder="8 أحرف على الأقل"
+          >
+          <p class="auth-hint" data-auth="passwordRequirements">
+            كلمة المرور يجب أن تحتوي على 8 أحرف على الأقل، وحرف كبير وحرف صغير ورقم ورمز خاص.
+          </p>
+          <label for="signupConfirmPassword" data-auth="confirmPassword">
+            تأكيد كلمة المرور
+          </label>
+          <input
+            id="signupConfirmPassword"
+            type="password"
+            autocomplete="new-password"
+            minlength="8"
+            maxlength="30"
+            required
+            data-placeholder="confirmPasswordPlaceholder"
+            placeholder="أعد كتابة كلمة المرور"
           >
 
           <p class="auth-message" id="signupMessage" role="status"></p>

@@ -77,14 +77,20 @@ const translations = {
       music: "موسيقى",
       movie: "فيلم",
       requestPrefix: "أنا محتاج"
-    },
+      },
+
     roomPage: {
       title: "غرفتي",
       back: "الرجوع",
       emergency: "زرار الطوارئ",
       next: "التالي",
       light: "الإضاءة",
-      fan: "المروحة"
+      fan: "المروحة",
+      door: "الباب",
+      open: "مفتوح",
+      closed: "مغلق",
+      on: "يعمل",
+      off: "متوقف"
     },
 
     resetTitle: "استعادة كلمة المرور",
@@ -177,13 +183,18 @@ backToLogin: "العودة لتسجيل الدخول",
       movie: "Movie",
       requestPrefix: "I need"
     },
-    roomPage: {
+   roomPage: {
       title: "My Room",
       back: "Back",
       emergency: "Emergency",
       next: "Next",
       light: "Lighting",
-      fan: "Fan"
+      fan: "Fan",
+      door: "Door",
+      open: "Open",
+      closed: "Closed",
+      on: "ON",
+      off: "OFF"
     },
     resetTitle: "Reset Password",
 resetDescription: "Enter your details to reset your password.",
@@ -205,6 +216,7 @@ const authTranslations = {
     username: "اسم المستخدم أو البريد الإلكتروني",
     usernamePlaceholder: "اكتب اسم المستخدم أو البريد الإلكتروني",
     password: "كلمة المرور",
+    invalidCredentials: "اسم المستخدم أو كلمة المرور غير صحيحة.",
     passwordPlaceholder: "اكتب كلمة المرور",
     forgot: "نسيت كلمة المرور؟",
     login: "تسجيل الدخول",
@@ -217,11 +229,17 @@ const authTranslations = {
     email: "البريد الإلكتروني",
     emailPlaceholder: "اكتب بريدك الإلكتروني",
     newPasswordPlaceholder: "8 أحرف على الأقل",
+    confirmPassword: "تأكيد كلمة المرور",
+    confirmPasswordPlaceholder: "أعد كتابة كلمة المرور",
+    passwordRequirements: "كلمة المرور يجب أن تحتوي على 8 أحرف على الأقل، وحرف كبير وحرف صغير ورقم ورمز خاص.",
+    passwordMismatch: "كلمتا المرور غير متطابقتين.",
+    passwordMatch: "كلمتا المرور متطابقتان.",
     createAccount: "إنشاء الحساب",
     backLogin: "العودة لتسجيل الدخول",
     forgotTitle: "استعادة كلمة المرور",
     forgotDescription: "أدخل بريدك الإلكتروني لاستعادة حسابك.",
     reset: "استعادة كلمة المرور",
+    forgotEmailRequired: "من فضلك أدخل بريدك الإلكتروني.",
     footer: "Blink Communication — تواصل أوضح، كل يوم."
   },
 
@@ -231,6 +249,7 @@ const authTranslations = {
     username: "Username or Email",
     usernamePlaceholder: "Enter your username or email",
     password: "Password",
+    invalidCredentials: "Incorrect username or password.",
     passwordPlaceholder: "Enter your password",
     forgot: "Forgot password?",
     login: "Log In",
@@ -243,11 +262,17 @@ const authTranslations = {
     email: "Email Address",
     emailPlaceholder: "Enter your email address",
     newPasswordPlaceholder: "At least 8 characters",
+    confirmPassword: "Confirm Password",
+    confirmPasswordPlaceholder: "Re-enter your password",
+    passwordRequirements: "Password must contain 8–30 characters, including uppercase, lowercase, a number, and a special character.",
+    passwordMismatch: "Passwords do not match.",
+    passwordMatch: "Passwords match.",
     createAccount: "Create Account",
     backLogin: "Back to Log In",
     forgotTitle: "Reset Password",
     forgotDescription: "Enter your email to recover your account.",
     reset: "Reset Password",
+    forgotEmailRequired: "Please enter your email address.",
     footer: "Blink Communication — clearer communication, every day."
   }
 };
