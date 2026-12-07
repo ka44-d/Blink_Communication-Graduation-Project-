@@ -1,10 +1,10 @@
-﻿
-# --- AI Services Security & Heavy Models ---
+﻿# --- Security: Never push .env or secrets ---
 .env
+**/.env
 .env.*
+**/.env.*
 *.env
 .env.txt
-!.env.example
 __pycache__/
 *.py[cod]
 *.onnx
